@@ -1,0 +1,45 @@
+# ── Caddyfile ──────────────────────────────────────────────────────────────────
+# Replace "apps.deine-domain.de" with your actual domain.
+# Caddy fetches a Let's Encrypt certificate automatically.
+#
+# Flow for every request to /some-app/...:
+#   1. forward_auth asks statichost-api:9000/check?path={path}
+#   2. If 403 → return JSON error to browser
+#   3. If 200 → serve file from /var/www/apps/
+
+apps.deine-domain.de {
+
+    # ── Offline check ────────────────────────────────────────────────────────
+    forward_auth statichost-api:9000 {
+        uri /check?path={path}
+    }
+
+    # ── Serve static files ───────────────────────────────────────────────────
+    root * /var/www/apps
+
+    # Treat each folder as its own mini-site:
+    # /my-app/ → /var/www/apps/my-app/index.html
+    try_files {path} {path}/index.html =404
+
+    file_server
+
+    # ── Headers ──────────────────────────────────────────────────────────────
+    header {
+        # Prevent browsers from caching offline/online state changes
+        Cache-Control "no-cache, must-revalidate"
+        # Basic security headers
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+    }
+
+    # ── Custom 404 page ──────────────────────────────────────────────────────
+    handle_errors {
+        respond "{err.status_code} – Seite nicht gefunden." 404
+    }
+
+    # ── Logs ─────────────────────────────────────────────────────────────────
+    log {
+        output file /var/log/caddy/apps-access.log
+        format json
+    }
+}

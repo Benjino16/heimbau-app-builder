@@ -1,0 +1,34 @@
+# Domain kommt aus .env → DOMAIN=:80  (lokal)  oder  DOMAIN=apps.meine-domain.de  (prod)
+# Caddy holt bei einer echten Domain automatisch ein Let's Encrypt Zertifikat.
+# Caddyfile-Syntax für Env-Vars in Site-Adressen: {$VAR} (nicht {env.VAR})
+
+{$DOMAIN} {
+
+    # ── Offline check ────────────────────────────────────────────────────────
+    forward_auth statichost-api:9000 {
+        uri /check?path={path}
+    }
+
+    # ── Serve static files ───────────────────────────────────────────────────
+    root * /var/www/apps
+
+    try_files {path} {path}/index.html =404
+
+    file_server
+
+    # ── Headers ──────────────────────────────────────────────────────────────
+    header {
+        Cache-Control "no-cache, must-revalidate"
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+    }
+
+    handle_errors {
+        respond "{err.status_code} – Seite nicht gefunden." 404
+    }
+
+    log {
+        output stdout
+        format console
+    }
+}

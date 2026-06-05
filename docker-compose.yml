@@ -1,0 +1,61 @@
+services:
+
+  # ── FastAPI: Haupt-API + Caddy-Auth-Helper ──────────────────────────────────
+  statichost-api:
+    build: ./api
+    container_name: statichost-api
+    restart: unless-stopped
+    environment:
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN}"
+      APPS_DIR: /data/apps
+      DB_PATH:  /data/db/apps.db
+    volumes:
+      - apps-data:/data
+    networks:
+      - internal
+    # Kein 'ports:' → nur intern erreichbar
+
+  # ── Caddy: öffentlicher Webserver ───────────────────────────────────────────
+  statichost-caddy:
+    image: caddy:2-alpine
+    container_name: statichost-caddy
+    restart: unless-stopped
+    environment:
+      DOMAIN: "${DOMAIN}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - apps-data:/var/www:ro                  # /var/www/apps/ = APPS_DIR
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - internal
+      - external
+    depends_on:
+      - statichost-api
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+volumes:
+  apps-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: "${APPS_DATA_PATH}"
+
+  caddy-data:
+  caddy-config:
+
+# ── Netzwerke ─────────────────────────────────────────────────────────────────
+# Feste Namen damit Open WebUI immer gleich connecten kann:
+#   docker network connect statichost-internal <open-webui-container>
+networks:
+  internal:
+    internal: true
+    name: statichost-internal
+  external:
+    driver: bridge
+    name: statichost-external
