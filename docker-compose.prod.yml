@@ -1,0 +1,27 @@
+# Produktions-Overrides für Traefik-Setup.
+# Starten mit:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  statichost-caddy:
+    environment:
+      DOMAIN: ":8080"   # Traefik übernimmt die Domain + TLS
+    networks:
+      - internal
+      - navidrome_default
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=navidrome_default"
+      # HTTPS
+      - "traefik.http.routers.statichost.rule=Host(`app.benjino.de`)"
+      - "traefik.http.routers.statichost.entrypoints=websecure"
+      - "traefik.http.routers.statichost.tls.certresolver=letsencrypt"
+      - "traefik.http.services.statichost.loadbalancer.server.port=8080"
+      # HTTP → HTTPS Redirect
+      - "traefik.http.routers.statichost-http.rule=Host(`app.benjino.de`)"
+      - "traefik.http.routers.statichost-http.entrypoints=web"
+      - "traefik.http.routers.statichost-http.middlewares=redirect-to-https"
+
+networks:
+  navidrome_default:
+    external: true

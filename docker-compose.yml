@@ -13,19 +13,14 @@ services:
       - apps-data:/data
     networks:
       - internal
-    # Kein 'ports:' → nur intern erreichbar
 
-  # ── Caddy: öffentlicher Webserver ───────────────────────────────────────────
+  # ── Caddy: Fileserver + forward_auth ────────────────────────────────────────
   statichost-caddy:
     image: caddy:2-alpine
     container_name: statichost-caddy
     restart: unless-stopped
     environment:
-      DOMAIN: "${DOMAIN}"
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"   # HTTP/3
+      DOMAIN: "${DOMAIN:-:80}"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - apps-data:/var/www:ro                  # /var/www/apps/ = APPS_DIR
@@ -33,7 +28,6 @@ services:
       - caddy-config:/config
     networks:
       - internal
-      - external
     depends_on:
       - statichost-api
 
@@ -50,12 +44,7 @@ volumes:
   caddy-config:
 
 # ── Netzwerke ─────────────────────────────────────────────────────────────────
-# Feste Namen damit Open WebUI immer gleich connecten kann:
-#   docker network connect statichost-internal <open-webui-container>
 networks:
   internal:
     internal: true
     name: statichost-internal
-  external:
-    driver: bridge
-    name: statichost-external
